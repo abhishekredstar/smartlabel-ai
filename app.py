@@ -27,28 +27,88 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    .main-header {
-        font-size: 2.4rem;
+    @keyframes fade-up {
+        from { opacity: 0; transform: translateY(12px); }
+    }
+    @keyframes gradient-shift {
+        50% { background-position: 100% 50%; }
+    }
+    @keyframes fill-bar {
+        from { width: 0; }
+    }
+
+    p.main-header {
+        font-size: 2.6rem !important;
         font-weight: 800;
-        background: linear-gradient(90deg, #1e3a5f 0%, #2d6a4f 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
+        line-height: 1.2;
         margin-bottom: 0.2rem;
+        animation: fade-up 0.5s ease-out;
     }
-    .sub-header {
+    .main-header .title {
+        background: linear-gradient(90deg, #1e3a5f, #2d6a4f, #52b788, #1e3a5f);
+        background-size: 250% 100%;
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        animation: gradient-shift 10s ease-in-out infinite;
+    }
+    p.sub-header {
         color: #555;
-        font-size: 1.05rem;
-        margin-bottom: 1.5rem;
+        font-size: 1.1rem !important;
+        animation: fade-up 0.7s ease-out;
     }
-    .risk-high { color: #c1121f; font-weight: 700; }
-    .risk-medium { color: #e85d04; font-weight: 700; }
-    .risk-low { color: #2d6a4f; font-weight: 700; }
-    .risk-safe { color: #40916c; font-weight: 700; }
+
+    /* Results ease into place */
+    div[data-testid="stAlert"],
+    div[data-testid="stMetric"],
+    div[data-testid="stImage"],
+    .st-key-ingredients {
+        animation: fade-up 0.5s ease-out;
+    }
+
     div[data-testid="stMetric"] {
         background: #f8f9fa;
-        border-radius: 10px;
-        padding: 12px;
+        border-radius: 12px;
+        padding: 14px;
         border: 1px solid #e9ecef;
+    }
+    .risk-bar {
+        height: 10px;
+        border-radius: 5px;
+        background: #e9ecef;
+        overflow: hidden;
+        margin-bottom: 0.5rem;
+    }
+    .risk-bar div {
+        height: 100%;
+        border-radius: 5px;
+        animation: fill-bar 1s ease-out;
+    }
+
+    /* Gentle hover feedback */
+    .stButton button,
+    section[data-testid="stFileUploaderDropzone"] {
+        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .stButton button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(45, 106, 79, 0.25);
+    }
+    section[data-testid="stFileUploaderDropzone"]:hover {
+        border-color: #2d6a4f;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        p.main-header,
+        .main-header .title,
+        p.sub-header,
+        div[data-testid="stAlert"],
+        div[data-testid="stMetric"],
+        div[data-testid="stImage"],
+        .st-key-ingredients,
+        .risk-bar div {
+            animation: none !important;
+        }
     }
     </style>
     """,
@@ -182,6 +242,15 @@ def analyze_label(image_bytes: bytes, mime_type: str, category: str, api_key: st
     )
 
 
+def score_color(score: object) -> str:
+    """Name of the color for a 1-10 risk score; gray if the score is not a number."""
+    if not isinstance(score, (int, float)):
+        return "gray"
+    if score <= 3:
+        return "green"
+    return "orange" if score <= 6 else "red"
+
+
 def is_allergen(ingredient: dict, allergens: list[str]) -> bool:
     """True if the model flagged the ingredient or its name matches a detected allergen."""
     if ingredient.get("is_allergen") is True:
@@ -201,7 +270,17 @@ def render_results(data: dict) -> None:
     with risk_score:
         score = data.get("overall_risk_score", "?")
         label = data.get("overall_risk_label", "Unknown")
-        st.metric("Risk Score", f"{score}/10", delta=label, delta_color="inverse")
+        color = score_color(score)
+        st.metric(
+            "Risk Score", f"{score}/10", delta=label, delta_color=color, delta_arrow="off"
+        )
+        if color != "gray":
+            fill = {"green": "#40916c", "orange": "#e85d04", "red": "#c1121f"}[color]
+            width = max(0, min(score, 10)) * 10
+            st.markdown(
+                f'<div class="risk-bar"><div style="width:{width}%;background:{fill};"></div></div>',
+                unsafe_allow_html=True,
+            )
 
     st.warning(DISCLAIMER)
 
@@ -214,7 +293,7 @@ def render_results(data: dict) -> None:
 
     left, right = st.columns(2)
 
-    with left:
+    with left, st.container(key="ingredients"):
         st.subheader("🧪 Ingredient Breakdown")
         if ingredients:
             for ing in ingredients:
@@ -308,7 +387,7 @@ with st.sidebar:
 # ---------------------------------------------------------------------------
 # Main content
 # ---------------------------------------------------------------------------
-st.markdown('<p class="main-header">🔬 SmartLabel AI</p>', unsafe_allow_html=True)
+st.markdown('<p class="main-header">🔬 <span class="title">SmartLabel AI</span></p>', unsafe_allow_html=True)
 st.markdown(
     '<p class="sub-header">Upload an ingredient label photo of any food, snack, '
     "shampoo, or skincare product for instant AI analysis.</p>",
@@ -328,7 +407,7 @@ if uploaded is not None:
 
     with col_img:
         image = Image.open(uploaded)
-        st.image(image, caption="Uploaded label", use_container_width=True)
+        st.image(image, caption="Uploaded label", width="stretch")
 
     with col_info:
         st.subheader("Ready to analyze")
@@ -336,7 +415,7 @@ if uploaded is not None:
         st.write(f"**Size:** {uploaded.size / 1024:.1f} KB")
         st.write(f"**Category hint:** {category}")
 
-        analyze_btn = st.button("🚀 Analyze Label", type="primary", use_container_width=True)
+        analyze_btn = st.button("🚀 Analyze Label", type="primary", width="stretch")
 
     if analyze_btn:
         if not api_key:
