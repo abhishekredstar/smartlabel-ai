@@ -69,6 +69,7 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
     {{
       "name": "ingredient name",
       "risk_level": "safe | low | medium | high",
+      "is_allergen": true,
       "concern": "brief explanation of health/skin/dietary concern, or 'Generally recognized as safe'"
     }}
   ],
@@ -88,10 +89,18 @@ Rules:
 - Extract ALL visible ingredients from the label.
 - For food: flag artificial colors, high sodium, trans fats, excessive sugar, allergens.
 - For shampoo/skincare: flag sulfates, parabens, formaldehyde releasers, phthalates, harsh alcohols.
+- is_allergen: true if the ingredient is, contains or is derived from a common allergen (e.g. peanuts, tree nuts, milk, egg, wheat/gluten, soy, fish, shellfish, sesame, or a known skin allergen), otherwise false.
+- Never rate an allergen as "safe", and name the allergen in its concern.
 - overall_risk_score: integer 1 (safest) to 10 (most concerning).
 - If the image is blurry or not a label, set product_name to "Unable to read label" and explain in summary.
 - Be accurate and educational, not alarmist.
 """
+
+DISCLAIMER = (
+    "AI-generated results can be incomplete or wrong. For education only, not medical or "
+    "dietary advice. If you have an allergy or health condition, always check the label "
+    "yourself and ask a qualified professional."
+)
 
 RISK_COLORS = {
     "safe": "#40916c",
@@ -173,40 +182,57 @@ def analyze_label(image_bytes: bytes, mime_type: str, category: str, api_key: st
     )
 
 
+def is_allergen(ingredient: dict, allergens: list[str]) -> bool:
+    """True if the model flagged the ingredient or its name matches a detected allergen."""
+    if ingredient.get("is_allergen") is True:
+        return True
+    name = ingredient.get("name", "").lower()
+    # Compare singular forms so that "peanuts" also matches "peanut butter".
+    return any(a.strip() and a.strip().lower().rstrip("s") in name for a in allergens)
+
 
 def render_results(data: dict) -> None:
     """Render analysis results in a polished layout."""
-    col1, col2, col3, col4 = st.columns(4)
-    with col1:
-        st.metric("Product", data.get("product_name", "—"))
-    with col2:
-        st.metric("Brand", data.get("brand", "—"))
-    with col3:
-        st.metric("Type", data.get("product_type", "—").title())
-    with col4:
+    details, risk_score = st.columns([2, 1])
+    with details:
+        st.subheader(data.get("product_name", "Unknown Product"))
+        st.markdown(f"**Brand:** {data.get('brand', '—')}")
+        st.markdown(f"**Type:** {data.get('product_type', '—').title()}")
+    with risk_score:
         score = data.get("overall_risk_score", "?")
         label = data.get("overall_risk_label", "Unknown")
         st.metric("Risk Score", f"{score}/10", delta=label, delta_color="inverse")
+
+    st.warning(DISCLAIMER)
 
     st.markdown("---")
     st.subheader("📋 Executive Summary")
     st.info(data.get("summary", "No summary available."))
 
+    ingredients = data.get("ingredients", [])
+    allergens = data.get("allergens_detected", [])
+
     left, right = st.columns(2)
 
     with left:
         st.subheader("🧪 Ingredient Breakdown")
-        ingredients = data.get("ingredients", [])
         if ingredients:
             for ing in ingredients:
                 name = ing.get("name", "Unknown")
                 risk = ing.get("risk_level", "low")
                 concern = ing.get("concern", "")
                 color = RISK_COLORS.get(risk.lower(), "#666")
+                badge = f'{RISK_EMOJI.get(risk.lower(), "⚪")} {risk.upper()}'
+                if is_allergen(ing, allergens):
+                    # An allergen must never carry a reassuring green rating.
+                    if risk.lower() in ("safe", "low"):
+                        color = RISK_COLORS["high"]
+                        badge = "⚠️ ALLERGEN"
+                    else:
+                        badge += " · ⚠️ ALLERGEN"
                 st.markdown(
                     f"**{name}** &nbsp; "
-                    f'<span style="color:{color};font-weight:600;">'
-                    f'{RISK_EMOJI.get(risk.lower(), "⚪")} {risk.upper()}</span>',
+                    f'<span style="color:{color};font-weight:600;">{badge}</span>',
                     unsafe_allow_html=True,
                 )
                 st.caption(concern)
@@ -215,9 +241,12 @@ def render_results(data: dict) -> None:
 
     with right:
         st.subheader("⚠️ Allergens & Red Flags")
-        allergens = data.get("allergens_detected", [])
-        if allergens:
-            st.error("**Allergens detected:** " + ", ".join(allergens))
+        # Fall back to flagged ingredients so the two columns never disagree.
+        listed = allergens or [
+            ing.get("name", "Unknown") for ing in ingredients if is_allergen(ing, allergens)
+        ]
+        if listed:
+            st.error("**Allergens detected:** " + ", ".join(listed))
         else:
             st.success("No common allergens detected.")
 
@@ -286,6 +315,8 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+st.caption(f"⚠️ {DISCLAIMER}")
+
 uploaded = st.file_uploader(
     "📷 Upload label photo",
     type=["jpg", "jpeg", "png", "webp"],
@@ -342,7 +373,7 @@ if uploaded is not None:
                 st.error("AI returned an invalid response. Please try again with a clearer photo.")
             except Exception as exc:
                 err = str(exc)
-                if "401" in err or "UNAUTHENTICATED" in err or "API key" in err.lower():
+                if "401" in err or "UNAUTHENTICATED" in err or "api key" in err.lower():
                     st.error(
                         "**Invalid API key.** Check your key in "
                         "[Google AI Studio](https://aistudio.google.com/apikey) "
