@@ -10,9 +10,9 @@ SmartLabel AI reads the ingredient list on food, snacks, shampoo, skincare and c
 
 Results for a made-up sample label:
 
-![Sample label uploaded, with an overall risk score of 6 out of 10](screenshots/upload.jpg)
+![Sample label uploaded and ready to analyze](screenshots/upload.jpg)
 
-![Ingredient ratings, detected allergens and red flags](screenshots/results.jpg)
+![Results with a risk score of 6 out of 10 and a summary](screenshots/results.jpg)
 
 ## Features
 
@@ -96,6 +96,7 @@ It opens at `http://localhost:8501`.
 smartlabel-ai/
 ├── app.py             # The interface, Gemini request and results display
 ├── requirements.txt   # Python dependencies
+├── .streamlit/        # Theme settings
 ├── screenshots/       # Images used in this README
 └── README.md
 ```
