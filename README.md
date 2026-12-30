@@ -18,7 +18,7 @@ Results for a made-up sample label:
 
 - **Ingredient extraction:** lists the ingredients visible in the photo
 - **Risk rating for each ingredient:** safe, low, medium or high, with a short reason
-- **Allergen detection:** highlights common allergens such as peanuts and gluten
+- **Allergen detection:** highlights common allergens such as peanuts and gluten, and marks each ingredient that contains one
 - **Overall risk score:** from 1 (safest) to 10 (most concerning)
 - **Red flags and beneficial ingredients:** shown separately for a quick read
 - **Summary and recommendations:** in plain English
