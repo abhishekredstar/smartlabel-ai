@@ -1,6 +1,8 @@
 """
 SmartLabel AI - Multimodal Ingredient & Health Risk Auditor
 Upload an ingredient label photo for instant AI analysis.
+
+Made by Abhishek Biswal
 """
 
 import json
@@ -271,6 +273,7 @@ with st.sidebar:
         )
 
     st.markdown("---")
+    st.markdown("**Made by Abhishek Biswal**")
     st.caption("Powered by Google Gemini · Built with Streamlit")
 
 # ---------------------------------------------------------------------------
