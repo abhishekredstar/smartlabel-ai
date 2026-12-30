@@ -4,6 +4,16 @@
 
 SmartLabel AI reads the ingredient list on food, snacks, shampoo, skincare and cosmetics, then explains each ingredient, flags possible concerns and gives the product an overall risk score.
 
+### [▶ Try the live demo](https://smartlabel-ai-b5rzf46ferrcvubjfijax4.streamlit.app/)
+
+## Screenshots
+
+Results for a made-up sample label:
+
+![Sample label uploaded, with an overall risk score of 6 out of 10](screenshots/upload.jpg)
+
+![Ingredient ratings, detected allergens and red flags](screenshots/results.jpg)
+
 ## Features
 
 - **Ingredient extraction:** lists the ingredients visible in the photo
@@ -86,6 +96,7 @@ It opens at `http://localhost:8501`.
 smartlabel-ai/
 ├── app.py             # The interface, Gemini request and results display
 ├── requirements.txt   # Python dependencies
+├── screenshots/       # Images used in this README
 └── README.md
 ```
 
